@@ -4,6 +4,11 @@ async function saveFile(name, data, mime) {
   try { if (window.claude && window.claude.use) { const dl = await window.claude.use('downloads'); if (dl) { await dl.save({ filename: name, data }); toast('Guardado: ' + name); return; } } } catch (e) { if (e && e.code === 'declined') return; }
   const blob = data instanceof Blob ? data : new Blob([data], { type: mime || 'application/octet-stream' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); toast('Descargado: ' + name);
 }
+async function shareProject() {
+  const name = fname('proyecto.easyplan.json'), json = JSON.stringify(S.m);
+  try { const f = new File([json], name, { type: 'application/json' }); if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: S.m.info.name || 'Easy Plan', text: 'Proyecto de Easy Plan: ábrelo en la app con Importar.' }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  await saveFile(name, json, 'application/json'); toast('Archivo guardado: envíalo por WhatsApp');
+}
 const toBlob = (cv, type, q) => new Promise(r => cv.toBlob(r, type || 'image/png', q));
 const fname = (s) => (S.m.info.name || 'casa').replace(/[^\p{L}\p{N} ._-]/gu, '').trim().replace(/\s+/g, ' ') + ' - ' + s;
 
@@ -157,7 +162,7 @@ fileIn.addEventListener('change', async () => { const f = fileIn.files[0]; fileI
   if (fileMode === 'dxf' || ext === 'dxf') importDXF(await f.text());
   else if (ext === 'obj') setImported(parseOBJ(await f.text()), f.name);
   else if (ext === 'glb') setImported(parseGLB(await f.arrayBuffer()), f.name);
-  else if (ext === 'json') { const m = JSON.parse(await f.text()); if (!m.walls) throw 0; snap(); S.m = G.migrate(m); S.sel = null; changed(); fitPlan(); $('#projName').value = S.m.info.name; toast('Proyecto abierto'); }
+  else if (ext === 'json') { const m = JSON.parse(await f.text()); if (!m.walls) throw 0; save(); S.m = G.migrate(m); S.pid = newId(); S.undo = []; S.redo = []; S.sel = null; S.focus = null; document.body.classList.remove('focus'); changed(); save(); fitPlan(); $('#projName').value = S.m.info.name; toast('Proyecto recibido y guardado en tu lista'); hideHome(); }
   else if (ext === 'skp') toast('El .skp es cerrado: en SketchUp usa Archivo > Exportar y elige OBJ, glTF/GLB o DXF');
   else toast('Formato no compatible: usa DXF, OBJ, GLB o JSON');
 } catch (e) { toast('No pude leer el archivo'); } });
@@ -167,6 +172,7 @@ function pickFile(mode, accept) { fileMode = mode; fileIn.accept = accept; fileI
 function renderExp() {
   const m = S.m, I = S.imported;
   $('#expBody').innerHTML = `
+  <div class="card"><h3>📤 Compartir proyecto</h3><p>Envía tu proyecto por WhatsApp. Quien lo reciba lo abre en su Easy Plan con Importar.</p><div class="grid2"><button class="btn" data-x="share">Compartir por WhatsApp</button></div></div>
   <div class="card"><h3>📐 Láminas con cajetín</h3><p>3 láminas A3: planta con cotas y ejes, 4 elevaciones y vistas 3D, con cuadro de áreas y norte.</p>
     <div class="grid2"><button class="btn" data-x="pdf">Descargar PDF</button><button class="btn sec" data-x="sh1">Planta (imagen)</button><button class="btn sec" data-x="sh2">Elevaciones (imagen)</button><button class="btn sec" data-x="sh3">Vistas 3D (imagen)</button></div></div>
   <div class="card"><h3>📷 Fotos del 3D</h3><p>Imágenes grandes para enviar al cliente (se usa la hora de sol elegida).</p>
@@ -193,6 +199,7 @@ document.addEventListener('click', async e => {
       else { const sd = x.slice(2), ex = Draw.elevExtent(m, rd, sd), s = Math.min((W - FS * 16) / (ex.u1 - ex.u0 + 4), (Hh - FS * 12) / (ex.zt + 2.6)); Draw.elev(c, m, d, rd, sd, { ox: W / 2 - (ex.u1 + ex.u0) / 2 * s - FS, oy: Hh - FS * 7 - 0.6 * s, s }, { fs: FS, fence: false }); c.fillStyle = '#111'; c.font = `700 ${FS * 1.2}px ${FONT}`; c.textAlign = 'left'; c.fillText(Draw.SIDES[sd].toUpperCase(), 30, Hh - 24); }
       await saveFile(fname((x === 'plan' ? 'Planta' : Draw.SIDES[x.slice(2)]) + '.png'), await toBlob(cv)); }
     else if (x === 'dxf') await saveFile(fname('plano.dxf'), exportDXF(), 'application/dxf');
+    else if (x === 'share') await shareProject();
     else if (x === 'json') await saveFile(fname('proyecto.json'), JSON.stringify(S.m), 'application/json');
     else if (x === 'idxf') pickFile('dxf', '.dxf'); else if (x === 'i3d') pickFile('3d', '.obj,.glb'); else if (x === 'ijson') pickFile('json', '.json,application/json');
     else if (x === 'u2w') { underlayToWalls(); renderExp(); } else if (x === 'udel') { act(() => { S.m.underlay = null; }); renderExp(); } else if (x === 'idel') { S.imported = null; S.dirty3 = true; renderExp(); }

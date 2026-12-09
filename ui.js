@@ -233,10 +233,11 @@ $('#bMenu').onclick = () => {
   <div class="row"><label>Arquitecto</label><input type="text" class="grow" id="iArq" value="${esc(i.arch)}"></div>
   <div class="row"><label>Ubicación</label><input type="text" class="grow" id="iCity" value="${esc(i.city)}"></div>
   <div class="row"><label>Fecha</label><input type="text" class="grow" id="iDate" value="${esc(i.date)}"></div>
-  <div class="grid2" style="margin-top:8px"><button class="btn" id="mSave">Guardar datos</button><button class="btn sec" id="mEx">Cargar casa ejemplo</button><button class="btn sec" id="mNew">Proyecto nuevo</button><button class="btn sec" id="mHelp">Ayuda</button><button class="btn sec" id="mTer">Terreno y calles</button><button class="btn sec" id="mProj">Mis proyectos</button></div>`, b => {
+  <div class="grid2" style="margin-top:8px"><button class="btn" id="mSave">Guardar datos</button><button class="btn sec" id="mEx">Cargar casa ejemplo</button><button class="btn sec" id="mNew">Proyecto nuevo</button><button class="btn sec" id="mHelp">Ayuda</button><button class="btn" id="mShare">Compartir proyecto</button><button class="btn sec" id="mTer">Terreno y calles</button><button class="btn sec" id="mProj">Mis proyectos</button></div>`, b => {
     $('#mSave').onclick = () => { act(() => { i.client = $('#iCli').value; i.arch = $('#iArq').value; i.city = $('#iCity').value; i.date = $('#iDate').value; }); closeModal();  };
     $('#mEx').onclick = () => { snap(); S.m = G.example(); S.sel = null; S.fitPending = true; changed(); fitPlan(); renderPlan(); $('#projName').value = S.m.info.name; closeModal(); };
     $('#mNew').onclick = () => setupModal('new');
+    $('#mShare').onclick = () => { closeModal(); shareProject(); };
     $('#mTer').onclick = () => setupModal('edit');
     $('#mProj').onclick = () => { closeModal(); showHome(); };
     $('#mHelp').onclick = helpModal;
@@ -272,12 +273,13 @@ function openProject(id) { const m = loadP(id); if (!m) return; S.m = m; S.pid =
 function showHome() {
   save(); let h = $('#home'); if (!h) { h = document.createElement('div'); h.id = 'home'; document.body.appendChild(h); h.addEventListener('click', ev => { const t = ev.target.closest('[data-h]'); if (!t) return; const a = t.dataset.h, id = t.dataset.id;
     if (a === 'new') setupModal('new');
+    else if (a === 'imp') pickFile('json', '.json,application/json');
     else if (a === 'open') openProject(id);
     else if (a === 'ex') { S.m = G.example(); S.pid = newId(); S.undo = []; S.redo = []; $('#projName').value = S.m.info.name; save(); openProject(S.pid); }
     else if (a === 'del') { ev.stopPropagation(); if (!t.dataset.arm) { t.dataset.arm = 1; t.textContent = '¿Eliminar?'; t.classList.add('arm'); return; } try { localStorage.removeItem(LSP + id); localStorage.setItem(LSI, JSON.stringify(idxGet().filter(q => q.id !== id))); } catch (e) { } if (S.pid === id) S.pid = null; showHome(); }
   }); }
   const ix = idxGet();
-  h.innerHTML = `<div class="hbox"><div class="hhead"><span class="logo">⌂</span><h2>Easy Plan</h2></div><button class="btn big" data-h="new">+ Nuevo proyecto</button><h4 style="margin:14px 0 6px">Mis proyectos</h4><div class="hlist">${ix.length ? ix.map(p => `<div class="hcard" data-h="open" data-id="${p.id}"><div><b>${esc(p.name)}</b><small>${p.a} m² · ${new Date(p.t).toLocaleDateString('es')}</small></div><button class="hdel" data-h="del" data-id="${p.id}" aria-label="Eliminar">🗑</button></div>`).join('') : '<p class="tip">Aún no tienes proyectos.</p>'}</div><button class="btn sec" data-h="ex" style="margin-top:12px">Ver casa ejemplo</button></div>`;
+  h.innerHTML = `<div class="hbox"><div class="hhead"><span class="logo">⌂</span><h2>Easy Plan</h2></div><button class="btn big" data-h="new">+ Nuevo proyecto</button><h4 style="margin:14px 0 6px">Mis proyectos</h4><div class="hlist">${ix.length ? ix.map(p => `<div class="hcard" data-h="open" data-id="${p.id}"><div><b>${esc(p.name)}</b><small>${p.a} m² · ${new Date(p.t).toLocaleDateString('es')}</small></div><button class="hdel" data-h="del" data-id="${p.id}" aria-label="Eliminar">🗑</button></div>`).join('') : '<p class="tip">Aún no tienes proyectos.</p>'}</div><div class="grid2" style="margin-top:12px"><button class="btn sec" data-h="imp">Abrir proyecto recibido</button><button class="btn sec" data-h="ex">Ver casa ejemplo</button></div></div>`;
   h.hidden = false;
 }
 $('.logo').onclick = showHome; $('.logo').style.cursor = 'pointer';

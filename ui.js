@@ -82,7 +82,7 @@ function winPanel() {
 function panelFor(tool) {
   const m = S.m, d = D(), sel = getSel(), st = S.sel && S.sel.type; let h = '';
   if ((tool === 'mult' || tool === 'sel') && S.focus && S.sel) tool = ({ wall: 'muro', op: (sel && sel.type === 'door') ? 'puerta' : 'ventana', floor: 'piso', col: 'col', plant: 'arbol' })[S.sel.type] || 'mult';
-  if (tool === 'mult') { const ms = S.multi || [], n = ms.length, nw = ms.filter(q => q.type === 'wall').length; return `<h4>Seleccionar · ${n}</h4><div class="row">${H.btn('medit', 'Editar', 'sec', n === 1 ? '' : 'disabled')}${H.btn('mdel', 'Eliminar', 'sec', n ? '' : 'disabled')}${H.btn('mclear', 'Limpiar', 'sec', n ? '' : 'disabled')}</div>` + (nw ? H.row('Tipo', H.seg('defs.wallType', [['ext', 'Ext 0.15'], ['int', 'Int 0.12'], ['los', 'Loseta']], '')) : ''); }
+  if (tool === 'mult') { const ms = S.multi || [], n = ms.length, nw = ms.filter(q => q.type === 'wall').length; return `<h4>Seleccionar · ${n}</h4><div class="row">${H.btn('medit', 'Editar', 'sec', n === 1 ? '' : 'disabled')}${H.btn('mmove', 'Mover…', 'sec', n ? '' : 'disabled')}${H.btn('mdel', 'Eliminar', 'sec', n ? '' : 'disabled')}${H.btn('mclear', 'Limpiar', 'sec', n ? '' : 'disabled')}</div>` + (nw ? H.row('Tipo', H.seg('defs.wallType', [['ext', 'Ext 0.15'], ['int', 'Int 0.12'], ['los', 'Loseta']], '')) : ''); }
   if (tool === 'sel') return ' ';
   if (tool === 'arbol') return H.row('Tipo', H.seg('defs.plantKind', [['arbol', 'Árbol'], ['arbusto', 'Arbusto']], S.defs.plantKind || 'arbol')) + (st === 'plant' ? `<div class="row">${H.btn('del', 'Eliminar', 'dang')}</div>` : '');
   if (tool === 'terreno') {
@@ -181,6 +181,7 @@ document.addEventListener('click', e => {
     case 'tool': setTool(t.dataset.v); break;
     case 'tpl': { const [w, h, n] = t.dataset.v.split(','); S.defs.rw = +w; S.defs.rh = +h; S.defs.rname = n; renderPanel(); break; }
     case 'mdel': mDel(); break;
+    case 'mmove': mMove(); break;
     case 'medit': if (S.multi.length === 1) enterFocus(S.multi[0]); break;
     case 'mclear': S.multi = []; renderPanel(); renderPlan(); break;
     case 'terrClose': { const dr = S.draft; if (dr && dr.pts && dr.pts.length >= 3) act(() => { S.m.terrain.pts = dr.pts; S.draft = null; S.defs.terrMode = null; }); fitPlan(); renderPlan(); break; }
@@ -245,22 +246,24 @@ $('#bMenu').onclick = () => {
 };
 
 function setupModal(mode) {
-  const edit = mode === 'edit', tb = G.terrainBounds(S.m), sts = new Set(edit ? (S.m.streets || []) : ['S']); let W = edit ? Math.round((tb.x1 - tb.x0) * 2) / 2 : 12, Dp = edit ? Math.round((tb.y1 - tb.y0) * 2) / 2 : 20, name = 'Mi casa';
-  const nm = { S: 'Sur', N: 'Norte', E: 'Este', W: 'Oeste' };
+  const edit = mode === 'edit', tb = G.terrainBounds(S.m), sg = (s, d) => edit && S.m.sgap && S.m.sgap[s] != null ? S.m.sgap[s] : (edit ? S.m.perim.acera : d), sts = new Set(edit ? (S.m.streets || []) : ['S', 'E']);
+  const st = { sw: edit ? +(tb.x1 - tb.x0).toFixed(2) : 19.98, sd: edit ? +(tb.y1 - tb.y0).toFixed(2) : 25.01, gS: sg('S', 2), gE: sg('E', 2), gN: sg('N', 2), gW: sg('W', 2) }; let name = 'Mi casa';
+  const nm = { S: 'Sur', N: 'Norte', E: 'Este', W: 'Oeste' }, lim = { sw: [4, 80], sd: [4, 120], gS: [1, 10], gE: [1, 10], gN: [1, 10], gW: [1, 10] };
   const draw = () => modal(`<h3>${edit ? 'Terreno y calles' : 'Proyecto nuevo'}</h3>
   ${edit ? '' : `<div class="row"><label>Nombre</label><input type="text" class="grow" id="sname" value="${esc(name)}"></div>`}
-  <div class="row"><label>Ancho terreno</label>${H.step('sw', W, 4, 80, 0.5, 'm')}</div>
-  <div class="row"><label>Fondo terreno</label>${H.step('sd', Dp, 4, 120, 0.5, 'm')}</div>
+  <div class="row"><label>Ancho terreno</label>${H.step('sw', st.sw, 4, 80, 0.5, 'm')}</div>
+  <div class="row"><label>Fondo terreno</label>${H.step('sd', st.sd, 4, 120, 0.5, 'm')}</div>
   <div class="row"><label>Calles</label><div class="chips">${G.SIDES4.map(s => `<button class="chip ${sts.has(s) ? 'on' : ''}" data-s="${s}">${nm[s]}</button>`).join('')}</div></div>
+  ${G.SIDES4.filter(s => sts.has(s)).map(s => `<div class="row"><label>Separación ${nm[s]}</label>${H.step('g' + s, st['g' + s], 0, 10, 0.5, 'm')}</div>`).join('')}
   <div class="grid2" style="margin-top:8px"><button class="btn" id="sgo">${edit ? 'Aplicar' : 'Empezar'}</button><button class="btn sec" id="sno">Cancelar</button></div>`, bx => {
-    const sn = () => { const e = $('#sname'); if (e) name = e.value; };
+    const sn = () => { const e = $('#sname'); if (e) name = e.value; }, setK = (k, v) => { st[k] = +G.clamp(v, lim[k][0], lim[k][1]).toFixed(2); };
     bx.querySelectorAll('[data-s]').forEach(c => c.onclick = () => { sn(); const s = c.dataset.s; sts.has(s) ? sts.delete(s) : sts.add(s); draw(); });
-    bx.querySelectorAll('[data-a="step"]').forEach(btn => btn.onclick = ev => { ev.stopPropagation(); sn(); const k = btn.dataset.k, d = +btn.dataset.d; if (k === 'sw') W = G.clamp(W + d, 4, 80); else Dp = G.clamp(Dp + d, 4, 120); draw(); });
-    bx.querySelectorAll('input[data-k]').forEach(inp => inp.onchange = () => { sn(); const v = parseFloat(String(inp.value).replace(',', '.')); if (!isNaN(v)) { if (inp.dataset.k === 'sw') W = G.clamp(v, 4, 80); else Dp = G.clamp(v, 4, 120); } draw(); });
+    bx.querySelectorAll('[data-a="step"]').forEach(btn => btn.onclick = ev => { ev.stopPropagation(); sn(); setK(btn.dataset.k, st[btn.dataset.k] + +btn.dataset.d); draw(); });
+    bx.querySelectorAll('input[data-k]').forEach(inp => inp.onchange = () => { sn(); const v = parseFloat(String(inp.value).replace(',', '.')); if (!isNaN(v)) setK(inp.dataset.k, v); draw(); });
     const go = $('#sgo'); if (go) go.onclick = () => {
-      sn();
-      if (edit) { act(() => { const m = S.m; m.terrain.pts = [[tb.x0, tb.y0], [tb.x0 + W, tb.y0], [tb.x0 + W, tb.y0 + Dp], [tb.x0, tb.y0 + Dp]]; m.streets = G.SIDES4.filter(s => sts.has(s)); if (!m.streets.includes(m.perim.gateSide)) m.perim.gateSide = m.streets[0] || 'S'; centerGate(m); }); closeModal(); fitPlan(); renderPlan(); return; }
-      const n = G.empty(); n.info.name = (name || 'Mi casa').slice(0, 40); n.terrain.pts = [[0, 0], [W, 0], [W, Dp], [0, Dp]]; n.streets = G.SIDES4.filter(s => sts.has(s)); n.perim.gateSide = n.streets[0] || 'S'; centerGate(n);
+      sn(); const W = st.sw, Dp = st.sd, gaps = {}; G.SIDES4.forEach(s => { if (sts.has(s)) gaps[s] = st['g' + s]; });
+      if (edit) { act(() => { const m = S.m; m.terrain.pts = [[tb.x0, tb.y0], [tb.x0 + W, tb.y0], [tb.x0 + W, tb.y0 + Dp], [tb.x0, tb.y0 + Dp]]; m.streets = G.SIDES4.filter(s => sts.has(s)); m.sgap = gaps; if (!m.streets.includes(m.perim.gateSide)) m.perim.gateSide = m.streets[0] || 'S'; centerGate(m); }); closeModal(); fitPlan(); renderPlan(); return; }
+      const n = G.empty(); n.info.name = (name || 'Mi casa').slice(0, 40); n.terrain.pts = [[0, 0], [W, 0], [W, Dp], [0, Dp]]; n.streets = G.SIDES4.filter(s => sts.has(s)); n.sgap = gaps; n.perim.gateSide = n.streets[0] || 'S'; centerGate(n);
       S.m = n; S.pid = newId(); S.undo = []; S.redo = []; S.sel = null; S.focus = null; document.body.classList.remove('focus'); $('#projName').value = n.info.name; closeModal(); hideHome(); setView('plan'); setTool('muro'); fitPlan(); renderPlan(); changed(); save();
     };
     const no = $('#sno'); if (no) no.onclick = closeModal;
@@ -279,9 +282,11 @@ function showHome() {
     else if (a === 'del') { ev.stopPropagation(); if (!t.dataset.arm) { t.dataset.arm = 1; t.textContent = '¿Eliminar?'; t.classList.add('arm'); return; } try { localStorage.removeItem(LSP + id); localStorage.setItem(LSI, JSON.stringify(idxGet().filter(q => q.id !== id))); } catch (e) { } if (S.pid === id) S.pid = null; showHome(); }
   }); }
   const ix = idxGet();
-  h.innerHTML = `<div class="hbox"><div class="hhead"><span class="logo">⌂</span><h2>Easy Plan</h2></div><button class="btn big" data-h="new">+ Nuevo proyecto</button><h4 style="margin:14px 0 6px">Mis proyectos</h4><div class="hlist">${ix.length ? ix.map(p => `<div class="hcard" data-h="open" data-id="${p.id}"><div><b>${esc(p.name)}</b><small>${p.a} m² · ${new Date(p.t).toLocaleDateString('es')}</small></div><button class="hdel" data-h="del" data-id="${p.id}" aria-label="Eliminar">🗑</button></div>`).join('') : '<p class="tip">Aún no tienes proyectos.</p>'}</div><div class="grid2" style="margin-top:12px"><button class="btn sec" data-h="imp">Abrir proyecto recibido</button><button class="btn sec" data-h="ex">Ver casa ejemplo</button></div></div>`;
+  h.innerHTML = `<div class="hbox"><div class="hhead"><span class="logo">${LOGO}</span><h2>Easy Plan</h2></div><button class="btn big" data-h="new">+ Nuevo proyecto</button><h4 style="margin:14px 0 6px">Mis proyectos</h4><div class="hlist">${ix.length ? ix.map(p => `<div class="hcard" data-h="open" data-id="${p.id}"><div><b>${esc(p.name)}</b><small>${p.a} m² · ${new Date(p.t).toLocaleDateString('es')}</small></div><button class="hdel" data-h="del" data-id="${p.id}" aria-label="Eliminar">🗑</button></div>`).join('') : '<p class="tip">Aún no tienes proyectos.</p>'}</div><div class="grid2" style="margin-top:12px"><button class="btn sec" data-h="imp">Abrir proyecto recibido</button><button class="btn sec" data-h="ex">Ver casa ejemplo</button></div></div>`;
   h.hidden = false;
 }
+const LOGO = '<svg viewBox="0 0 100 100"><path fill="#fff" d="M50 16l32 18-32 18-32-18z"/><path fill="#fff" fill-opacity=".62" d="M18 40l32 18v26L18 66z"/><path fill="#fff" fill-opacity=".38" d="M82 40L50 58v26l32-18z"/></svg>';
+document.querySelectorAll('.logo').forEach(l => { l.innerHTML = LOGO; });
 $('.logo').onclick = showHome; $('.logo').style.cursor = 'pointer';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function helpModal() {

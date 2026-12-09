@@ -222,7 +222,7 @@ V3.build = function (m, d, rd, o) {
     if (!sts.includes('W')) { house(tb.x0 - 1.5 - 7.5, tb.y0 + 2.5, 7.5, 9, 3.1, cols[1], roofc[1], 0); house(tb.x0 - 1.5 - 7.5, tb.y1 - 11, 7.5, 8, 3.0, cols[3], roofc[2], 0); }
     if (!sts.includes('E')) { house(tb.x1 + 1.5, tb.y0 + 3.5, 7.5, 9.5, 3.2, cols[2], roofc[0], 0); house(tb.x1 + 1.5, tb.y1 - 12, 7.5, 9, 3.0, cols[0], roofc[1], 0); }
     // casas al otro lado de cada calle, árboles, personas y auto
-    const aw = m.perim.acera, gs = m.perim.gateSide || 'S';
+    const gs = m.perim.gateSide || 'S', aw = G.sgap(m, gs);
     sts.forEach(sd => { const P = G.sideP(m, sd), L = G.sideLen(m, sd), w0 = aw + G.STREET_W + 4.5;
       for (let u = -22, i = 0; u < L + 18; u += 11, i++) { const p = P(u, w0), q = P(u + 8, w0 + 9); house(Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.abs(q[0] - p[0]), Math.abs(q[1] - p[1]), 3.2, cols[(i + 4) % 5], roofc[(i + 5) % 3], sd === 'S' ? -1 : sd === 'N' ? 1 : 0); }
       for (let u = -12; u <= L + 12; u += 7) { const gx = m.perim.gate.x - (sd === 'S' || sd === 'N' ? tb.x0 : tb.y0); if (sd === gs && Math.abs(u - gx) < 8) continue; const p = P(u + rnd() * 1.5, 0.6); sp.push({ k: 'tree', x: p[0], z: p[1], h: 4 + rnd() * 1.5, s: Math.floor(rnd() * 1000) }); }

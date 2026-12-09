@@ -96,13 +96,13 @@ function focusDims(ctx, sel, type) {
     if (e.L <= 8) { if (l > 0.01) Draw.dim(ctx, p(0), p(l), of, f(l), fs, o); Draw.dim(ctx, p(l), p(r), of, f(sel.w), fs, o); if (e.L - r > 0.01) Draw.dim(ctx, p(r), p(e.L), of, f(e.L - r), fs, o); } else Draw.dim(ctx, p(l), p(r), of, f(sel.w), fs, o); }
 }
 function overlayPlan(ctx, r) {
-  const m = S.m, V = S.pv, sel = getSel(), AC = '#2563eb';
+  const m = S.m, V = S.pv, sel = getSel(), AC = '#9f2f3b';
   ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   S.lblHits = []; {
-    const sw = getSel(), T = S.sel && S.sel.type, add = (x, y, t, fn) => { lbl(ctx, x, y, t + ' ✎'); S.lblHits.push({ x, y, fn }); };
+    const sw = getSel(), T = S.sel && S.sel.type, add = (x, y, t, fn) => { lbl(ctx, x, y, t); S.lblHits.push({ x, y, fn }); };
     let lw = null; if (S.focus && sw && T === 'wall') lw = sw; else if (S.tool === 'muro' && S.lastW) lw = G.wallById(S.m, S.lastW);
     if (lw && !(S.draft && S.draft.b)) { const a = w2s(...lw.a), b = w2s(...lw.b); add((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 16, G.dist(lw.a, lw.b).toFixed(2) + ' m', () => editLen(lw.id)); }
-    if (S.focus && sw && T === 'op') { const w = G.wallById(S.m, sw.wall); if (w) { const e = G.wdir(w), c = w2s(...G.opCenter(w, sw)), sg = (e.ny < -0.3 || (Math.abs(e.ny) <= 0.3 && e.nx < 0)) ? 1 : -1; add(c[0] + e.nx * sg * 96, c[1] + e.ny * sg * 96, sw.w.toFixed(2) + ' m', () => askNum('Ancho (m)', sw.w.toFixed(2), v => setPath('sel.w', G.clamp(v, 0.4, 4)))); } }
+    if (S.focus && sw && T === 'op') { const w = G.wallById(S.m, sw.wall); if (w) { const e = G.wdir(w), c = w2s(...G.opCenter(w, sw)), sg = (e.ny < -0.3 || (Math.abs(e.ny) <= 0.3 && e.nx < 0)) ? -1 : 1; add(c[0] + e.nx * sg * 84, c[1] + e.ny * sg * 84, sw.w.toFixed(2) + ' m', () => askNum('Ancho (m)', sw.w.toFixed(2), v => setPath('sel.w', G.clamp(v, 0.4, 4)))); } }
     if (S.focus && sw && T === 'col') {
       const c = w2s(sw.x, sw.y), ln = (p, q) => { ctx.save(); ctx.strokeStyle = AC; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(c[0], c[1]); ctx.lineTo(q[0], q[1]); ctx.stroke(); ctx.restore(); };
       let bw = null, bd = 1e9, bp = null; S.m.walls.forEach(w => { const [dd, t] = distSeg(sw.x, sw.y, w.a, w.b); if (dd < bd) { bd = dd; bw = w; bp = [w.a[0] + (w.b[0] - w.a[0]) * t, w.a[1] + (w.b[1] - w.a[1]) * t]; } });
@@ -110,48 +110,66 @@ function overlayPlan(ctx, r) {
       let oc = null, od = 1e9; S.m.cols.forEach(o => { if (o === sw) return; const dd = Math.hypot(o.x - sw.x, o.y - sw.y); if (dd < od) { od = dd; oc = o; } });
       if (oc && od > 1e-6 && od < 40) { const q = w2s(oc.x, oc.y); ln(c, q); add((c[0] + q[0]) / 2, (c[1] + q[1]) / 2 + 18, od.toFixed(2) + ' m', () => askNum('Distancia entre columnas (m)', od.toFixed(2), v => { const ux = (sw.x - oc.x) / od, uy = (sw.y - oc.y) / od; act(() => { sw.x = G.r2(oc.x + ux * v); sw.y = G.r2(oc.y + uy * v); }); })); }
     }
+    if (S.focus && sw && T === 'op') { const w = G.wallById(S.m, sw.wall); if (w) { const e = G.wdir(w), hw = G.wt(w) / 2, L = e.L, l0 = sw.t - sw.w / 2 - hw, l1 = L - sw.t - sw.w / 2 - hw, sg = (e.ny < -0.3 || (Math.abs(e.ny) <= 0.3 && e.nx < 0)) ? -1 : 1, P = t => w2s(w.a[0] + e.ux * t, w.a[1] + e.uy * t);
+      const gap = (t0, t1, val, fn) => { if (val < 0.005) return; const p = P((t0 + t1) / 2); add(p[0] + e.nx * sg * 30, p[1] + e.ny * sg * 30, val.toFixed(2) + ' m', fn); };
+      gap(hw, sw.t - sw.w / 2, l0, () => askNum('Distancia al extremo izquierdo (m)', l0.toFixed(2), v => { const t0 = sw.t; act(() => { sw.t = v + hw + sw.w / 2; if (!G.fitOp(S.m, sw)) sw.t = t0; }); }));
+      gap(sw.t + sw.w / 2, L - hw, l1, () => askNum('Distancia al extremo derecho (m)', l1.toFixed(2), v => { const t0 = sw.t; act(() => { sw.t = L - hw - sw.w / 2 - v; if (!G.fitOp(S.m, sw)) sw.t = t0; }); })); } }
+    if (S.focus && sw && T === 'wall') { const e = G.wdir(sw); let bw = null, bdn = 0, bo = null; S.m.walls.forEach(o => { if (o === sw) return; const e2 = G.wdir(o); if (Math.abs(e.ux * e2.uy - e.uy * e2.ux) > 0.01) return; const dn = (o.a[0] - sw.a[0]) * e.nx + (o.a[1] - sw.a[1]) * e.ny; if (Math.abs(dn) < 0.02) return; const t0 = Math.max(0, Math.min((o.a[0] - sw.a[0]) * e.ux + (o.a[1] - sw.a[1]) * e.uy, (o.b[0] - sw.a[0]) * e.ux + (o.b[1] - sw.a[1]) * e.uy)), t1 = Math.min(e.L, Math.max((o.a[0] - sw.a[0]) * e.ux + (o.a[1] - sw.a[1]) * e.uy, (o.b[0] - sw.a[0]) * e.ux + (o.b[1] - sw.a[1]) * e.uy)); if (t1 - t0 < 0.1) return; if (!bw || Math.abs(dn) < Math.abs(bdn)) { bw = o; bdn = dn; bo = [t0, t1]; } });
+      if (bw) { const tm = (bo[0] + bo[1]) / 2, p0 = w2s(sw.a[0] + e.ux * tm, sw.a[1] + e.uy * tm), p1 = w2s(sw.a[0] + e.ux * tm + e.nx * bdn, sw.a[1] + e.uy * tm + e.ny * bdn), face = Math.abs(bdn) - G.wt(sw) / 2 - G.wt(bw) / 2; ctx.save(); ctx.strokeStyle = AC; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]); ctx.stroke(); ctx.restore();
+        add((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2 - 14, face.toFixed(2) + ' m', () => askNum('Distancia libre al muro paralelo (m)', face.toFixed(2), v => { const nd = Math.sign(bdn) * (v + G.wt(sw) / 2 + G.wt(bw) / 2), dl = bdn - nd, ao = sw.a.slice(), bo2 = sw.b.slice(); act(() => { moveEndpoint(ao, [ao[0] + e.nx * dl, ao[1] + e.ny * dl]); moveEndpoint(bo2, [bo2[0] + e.nx * dl, bo2[1] + e.ny * dl]); cleanOps(); }); })); } }
     if (S.focus && sw && T === 'floor') { const t = w2s(sw.x + sw.w / 2, sw.y), r = w2s(sw.x + sw.w, sw.y + sw.h / 2); add(t[0], t[1] - 30, sw.w.toFixed(2) + ' m', () => askNum('Ancho (m)', sw.w.toFixed(2), v => setPath('sel.w', G.clamp(v, 0.3, 40)))); add(r[0] - 62, r[1], sw.h.toFixed(2) + ' m', () => askNum('Largo (m)', sw.h.toFixed(2), v => setPath('sel.h', G.clamp(v, 0.3, 40)))); }
   }
-  if (S.tool === 'mult') { ctx.save(); ctx.strokeStyle = AC; ctx.fillStyle = 'rgba(37,99,235,.2)'; (S.multi || []).forEach(it => { const o = (S.m[MARR[it.type]] || []).find(q => q.id === it.id); if (!o) return; if (it.type === 'wall') { const a = w2s(...o.a), b = w2s(...o.b); ctx.globalAlpha = .45; ctx.lineWidth = G.wt(o) * V.s + 6; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); ctx.globalAlpha = 1; } else { const [x, y] = it.type === 'op' ? w2s(...G.opCenter(G.wallById(S.m, o.wall), o)) : it.type === 'floor' ? w2s(o.x + o.w / 2, o.y + o.h / 2) : w2s(o.x, o.y); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, 12, 0, 7); ctx.fill(); ctx.stroke(); } }); if (S.mbox) { const [p, q] = S.mbox.map(z => w2s(...z)); ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]); ctx.fillRect(p[0], p[1], q[0] - p[0], q[1] - p[1]); ctx.strokeRect(p[0], p[1], q[0] - p[0], q[1] - p[1]); } ctx.restore(); }
+  if (S.anchor) { const an = S.anchor, [x, y] = w2s(an.x, an.y); ctx.save(); ctx.strokeStyle = AC; ctx.lineWidth = 2;
+    [an.gx, an.gy].forEach(g => { if (g) { const q = w2s(g[0], g[1]); ctx.save(); ctx.setLineDash([5, 4]); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(q[0], q[1]); ctx.lineTo(x, y); ctx.stroke(); ctx.restore(); } });
+    if (an.k === 'end') ctx.strokeRect(x - 7, y - 7, 14, 14); else if (an.k === 'mid') { ctx.beginPath(); ctx.moveTo(x, y - 8); ctx.lineTo(x + 8, y + 6); ctx.lineTo(x - 8, y + 6); ctx.closePath(); ctx.stroke(); } else if (an.k === 'cen') { ctx.beginPath(); ctx.arc(x, y, 7, 0, 7); ctx.moveTo(x - 10, y); ctx.lineTo(x + 10, y); ctx.moveTo(x, y - 10); ctx.lineTo(x, y + 10); ctx.stroke(); } else { ctx.beginPath(); ctx.moveTo(x - 6, y - 6); ctx.lineTo(x + 6, y + 6); ctx.moveTo(x + 6, y - 6); ctx.lineTo(x - 6, y + 6); ctx.stroke(); }
+    ctx.restore(); }
+  if (S.tool === 'mult') { ctx.save(); ctx.strokeStyle = AC; ctx.fillStyle = 'rgba(159,47,59,.2)'; (S.multi || []).forEach(it => { const o = (S.m[MARR[it.type]] || []).find(q => q.id === it.id); if (!o) return; if (it.type === 'wall') { const a = w2s(...o.a), b = w2s(...o.b); ctx.globalAlpha = .45; ctx.lineWidth = G.wt(o) * V.s + 6; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); ctx.globalAlpha = 1; } else { const [x, y] = it.type === 'op' ? w2s(...G.opCenter(G.wallById(S.m, o.wall), o)) : it.type === 'floor' ? w2s(o.x + o.w / 2, o.y + o.h / 2) : w2s(o.x, o.y); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, 12, 0, 7); ctx.fill(); ctx.stroke(); } }); if (S.mbox) { const [p, q] = S.mbox.map(z => w2s(...z)); ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]); ctx.fillRect(p[0], p[1], q[0] - p[0], q[1] - p[1]); ctx.strokeRect(p[0], p[1], q[0] - p[0], q[1] - p[1]); } ctx.restore(); }
   const hnd = (x, y) => { const [px, py] = w2s(x, y); ctx.fillStyle = '#fff'; ctx.strokeStyle = AC; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(px, py, 8, 0, 7); ctx.fill(); ctx.stroke(); };
   if (sel && S.sel) {
     if (S.focus) focusDims(ctx, sel, S.sel.type);
-    ctx.strokeStyle = AC; ctx.fillStyle = 'rgba(37,99,235,.18)'; ctx.lineWidth = 2.5;
+    ctx.strokeStyle = AC; ctx.fillStyle = 'rgba(159,47,59,.18)'; ctx.lineWidth = 2.5;
     if (S.sel.type === 'wall') { const [ax, ay] = w2s(...sel.a), [bx, by] = w2s(...sel.b); ctx.globalAlpha = .35; ctx.lineWidth = G.T * V.s + 6; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); ctx.globalAlpha = 1; hnd(...sel.a); hnd(...sel.b);
       const L = G.dist(sel.a, sel.b); ctx.fillStyle = AC; ctx.font = '600 12px Segoe UI,Roboto,sans-serif'; ctx.textAlign = 'center'; const mx = (ax + bx) / 2, my = (ay + by) / 2; ctx.fillStyle = '#fff'; ctx.fillRect(mx - 24, my - 28, 48, 20); ctx.fillStyle = AC; ctx.fillText(L.toFixed(2) + ' m', mx, my - 14); }
     if (S.sel.type === 'op') { const w = G.wallById(m, sel.wall); if (w) { const e = G.wdir(w), c = G.opCenter(w, sel), [cx, cy] = w2s(...c); ctx.save(); ctx.translate(cx, cy); ctx.rotate(Math.atan2(e.uy, e.ux)); ctx.globalAlpha = .9; ctx.strokeRect(-sel.w * V.s / 2 - 3, -(G.T * V.s) / 2 - 4, sel.w * V.s + 6, G.T * V.s + 8); ctx.restore(); drawNudge(ctx, w, sel); } }
     if (S.sel.type === 'floor') { const [px, py] = w2s(sel.x, sel.y); ctx.fillRect(px, py, sel.w * V.s, sel.h * V.s); ctx.strokeRect(px, py, sel.w * V.s, sel.h * V.s); [[sel.x, sel.y], [sel.x + sel.w, sel.y], [sel.x + sel.w, sel.y + sel.h], [sel.x, sel.y + sel.h]].forEach(p => hnd(p[0], p[1])); }
     if (S.sel.type === 'col') { const [px, py] = w2s(sel.x, sel.y), s = sel.s * V.s; ctx.strokeRect(px - s / 2 - 4, py - s / 2 - 4, s + 8, s + 8); }
     if (S.sel.type === 'plant') { const [px, py] = w2s(sel.x, sel.y); ctx.beginPath(); ctx.arc(px, py, 18, 0, 7); ctx.stroke(); }
-    if (S.sel.type === 'room') { const d = D(), c = d.comps[d.at(sel.seed[0], sel.seed[1])]; if (c) { const [px, py] = w2s(c.bx0, c.by0); ctx.fillStyle = 'rgba(37,99,235,.12)'; ctx.fillRect(px, py, (c.bx1 - c.bx0) * V.s, (c.by1 - c.by0) * V.s); ctx.strokeRect(px, py, (c.bx1 - c.bx0) * V.s, (c.by1 - c.by0) * V.s); } }
+    if (S.sel.type === 'room') { const d = D(), c = d.comps[d.at(sel.seed[0], sel.seed[1])]; if (c) { const [px, py] = w2s(c.bx0, c.by0); ctx.fillStyle = 'rgba(159,47,59,.12)'; ctx.fillRect(px, py, (c.bx1 - c.bx0) * V.s, (c.by1 - c.by0) * V.s); ctx.strokeRect(px, py, (c.bx1 - c.bx0) * V.s, (c.by1 - c.by0) * V.s); } }
   }
   // borrador
   const dr = S.draft;
   if (dr) {
     ctx.strokeStyle = AC; ctx.fillStyle = AC; ctx.lineWidth = 2;
     if (dr.k === 'wall' && dr.a) { const a = w2s(...dr.a); hnd(...dr.a); if (dr.b) { const b = w2s(...dr.b); ctx.globalAlpha = .55; ctx.lineWidth = G.T * V.s; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); ctx.globalAlpha = 1; const L = G.dist(dr.a, dr.b); lbl(ctx, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 16, L.toFixed(2) + ' m'); } }
-    if (dr.k === 'rect' && dr.a && dr.b) { const x0 = Math.min(dr.a[0], dr.b[0]), y0 = Math.min(dr.a[1], dr.b[1]), w = Math.abs(dr.a[0] - dr.b[0]), h = Math.abs(dr.a[1] - dr.b[1]); const [px, py] = w2s(x0, y0); ctx.fillStyle = 'rgba(37,99,235,.15)'; ctx.fillRect(px, py, w * V.s, h * V.s); ctx.strokeRect(px, py, w * V.s, h * V.s); lbl(ctx, px + w * V.s / 2, py + h * V.s / 2, w.toFixed(2) + ' × ' + h.toFixed(2) + ' m'); }
+    if (dr.k === 'rect' && dr.a && dr.b) { const x0 = Math.min(dr.a[0], dr.b[0]), y0 = Math.min(dr.a[1], dr.b[1]), w = Math.abs(dr.a[0] - dr.b[0]), h = Math.abs(dr.a[1] - dr.b[1]); const [px, py] = w2s(x0, y0); ctx.fillStyle = 'rgba(159,47,59,.15)'; ctx.fillRect(px, py, w * V.s, h * V.s); ctx.strokeRect(px, py, w * V.s, h * V.s); lbl(ctx, px + w * V.s / 2, py + h * V.s / 2, w.toFixed(2) + ' × ' + h.toFixed(2) + ' m'); }
     if (dr.k === 'poly') { ctx.beginPath(); dr.pts.forEach((p, i) => { const q = w2s(...p); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); if (dr.cur) { const q = w2s(...dr.cur); ctx.lineTo(q[0], q[1]); } ctx.stroke(); dr.pts.forEach(p => hnd(...p)); }
   }
   ctx.restore();
 }
-function lbl(ctx, x, y, t) { ctx.font = '600 12px Segoe UI,Roboto,sans-serif'; const w = ctx.measureText(t).width + 12; ctx.fillStyle = '#2563eb'; ctx.beginPath(); ctx.roundRect(x - w / 2, y - 11, w, 22, 6); ctx.fill(); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, x, y); }
+function lbl(ctx, x, y, t) { ctx.font = '600 11px Segoe UI,Roboto,sans-serif'; const w = ctx.measureText(t).width + 10; ctx.fillStyle = 'rgba(255,255,255,.62)'; ctx.strokeStyle = 'rgba(159,47,59,.35)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(x - w / 2, y - 10, w, 20, 10); ctx.fill(); ctx.stroke(); ctx.fillStyle = 'rgba(122,31,43,.9)'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, x, y); }
 function nudgePos(w, op) {
   const e = G.wdir(w), c = G.opCenter(w, op), V = S.pv, [cx, cy] = w2s(...c), half = op.w * V.s / 2 + 30;
   return [[cx - e.ux * half, cy - e.uy * half, -1], [cx + e.ux * half, cy + e.uy * half, 1]];
 }
 function drawNudge(ctx, w, op) {
-  const e = G.wdir(w); nudgePos(w, op).forEach(([x, y, sg]) => { ctx.fillStyle = '#2563eb'; ctx.beginPath(); ctx.arc(x, y, 18, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(e.uy * sg, e.ux * sg)); ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(-4, -8); ctx.lineTo(-4, 8); ctx.closePath(); ctx.fill(); ctx.restore(); });
+  const e = G.wdir(w); nudgePos(w, op).forEach(([x, y, sg]) => { ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.strokeStyle = 'rgba(159,47,59,.4)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x, y, 16, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = 'rgba(159,47,59,.8)'; ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(e.uy * sg, e.ux * sg)); ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(-4, -8); ctx.lineTo(-4, 8); ctx.closePath(); ctx.fill(); ctx.restore(); });
 }
 function nudgeOp(op, dt) { act(() => { const o = G.wallById(S.m, op.wall); const t0 = op.t; op.t += dt; if (!G.fitOp(S.m, op)) op.t = t0; }); }
 
 /* ---------- ajuste (snap) y búsqueda ---------- */
 function snapPt(x, y, free) {
-  let best = null, bd = 0.18;
-  S.m.walls.forEach(w => [w.a, w.b].forEach(p => { const dd = Math.hypot(p[0] - x, p[1] - y); if (dd < bd) { bd = dd; best = p; } }));
-  S.m.cols.forEach(c => { const dd = Math.hypot(c.x - x, c.y - y); if (dd < bd) { bd = dd; best = [c.x, c.y]; } });
-  if (best) return [best[0], best[1]];
-  return free ? [x, y] : [G.snap(x), G.snap(y)];
+  const tol = 14 / S.pv.s, m = S.m; let best = null, bd = tol, kind = ''; S.anchor = null;
+  const tryP = (px, py, k) => { const d = Math.hypot(px - x, py - y); if (d < bd) { bd = d; best = [px, py]; kind = k; } }, ends = [];
+  m.walls.forEach(w => { tryP(w.a[0], w.a[1], 'end'); tryP(w.b[0], w.b[1], 'end'); tryP((w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2, 'mid'); ends.push(w.a, w.b); });
+  m.cols.forEach(c => { tryP(c.x, c.y, 'cen'); ends.push([c.x, c.y]); });
+  m.floors.forEach(f => { [[f.x, f.y], [f.x + f.w, f.y], [f.x, f.y + f.h], [f.x + f.w, f.y + f.h]].forEach(p => { tryP(p[0], p[1], 'end'); ends.push(p); }); tryP(f.x + f.w / 2, f.y + f.h / 2, 'cen'); });
+  const tb = G.terrainBounds(m); [[tb.x0, tb.y0], [tb.x1, tb.y0], [tb.x0, tb.y1], [tb.x1, tb.y1]].forEach(p => { tryP(p[0], p[1], 'end'); ends.push(p); });
+  if (S.draft && S.draft.a && S.draft.k !== 'poly') ends.push(S.draft.a);
+  if (best) { S.anchor = { x: best[0], y: best[1], k: kind }; return best.slice(); }
+  let px = free ? x : G.snap(x), py = free ? y : G.snap(y), gx = null, gy = null, bx = tol * 0.7, by = tol * 0.7;
+  ends.forEach(p => { const dx = Math.abs(p[0] - x), dy = Math.abs(p[1] - y); if (dx < bx) { bx = dx; px = p[0]; gx = p; } if (dy < by) { by = dy; py = p[1]; gy = p; } });
+  if (gx || gy) S.anchor = { x: px, y: py, k: 'al', gx, gy };
+  return [px, py];
 }
 function orthoSnap(a, p) { const dx = p[0] - a[0], dy = p[1] - a[1], L = Math.hypot(dx, dy); if (L < 0.2) return p; const ang = Math.atan2(dy, dx) * 180 / Math.PI; for (const t of [0, 90, 180, -90, -180]) if (Math.abs(ang - t) < 4) return (t % 180 === 0) ? [p[0], a[1]] : [a[0], p[1]]; return p; }
 function distSeg(px, py, a, b) { const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1e-9; let t = ((px - a[0]) * dx + (py - a[1]) * dy) / L2; t = G.clamp(t, 0, 1); return [Math.hypot(px - a[0] - dx * t, py - a[1] - dy * t), t]; }
@@ -202,7 +220,7 @@ function toolDown(tool, px, py, wx, wy) {
     else { const dr = S.draft && S.draft.k === 'wall' ? S.draft : (S.draft = { k: 'wall', a: null }); if (!dr.a) { dr.a = p; gest.k = 'wstart'; } else { dr.b = orthoSnap(dr.a, snapPt(wx, wy)); gest.k = 'wnext'; } }
     renderPlan(); return;
   }
-  if (tool === 'piso') { const p = [G.snap(wx), G.snap(wy)]; S.draft = { k: 'rect', a: p, b: p }; gest.k = 'rectf'; return; }
+  if (tool === 'piso') { const p = snapPt(wx, wy); S.draft = { k: 'rect', a: p, b: p }; gest.k = 'rectf'; return; }
   if (tool === 'puerta' || tool === 'ventana') { gest.k = 'tapop'; return; }
   gest.k = 'tap';
 }
@@ -217,11 +235,11 @@ cPlan.addEventListener('pointermove', e => {
   if (gest.k === 'mbox') { S.mbox = [gest.w0, [wx, wy]]; renderPlan(); return; }
   if (gest.k === 'pan') { S.pv.ox = gest.o0[0] + px - gest.p0[0]; S.pv.oy = gest.o0[1] + py - gest.p0[1]; renderPlan(); return; }
   if (gest.k === 'wend') { const sel = getSel(); if (!sel) return; const old = sel[gest.end], p = orthoSnap(gest.end === 'a' ? sel.b : sel.a, snapPt(wx, wy)); moveEndpoint(old, p); renderPlan(); renderPanel(); return; }
-  if (gest.k === 'fcorner') { const f = getSel(); if (!f) return; const px2 = G.snap(wx), py2 = G.snap(wy); let x0 = f.x, y0 = f.y, x1 = f.x + f.w, y1 = f.y + f.h; if (gest.c[1] === 'l') x0 = px2; else x1 = px2; if (gest.c[0] === 't') y0 = py2; else y1 = py2; if (x1 - x0 > 0.2 && y1 - y0 > 0.2) { f.x = x0; f.y = y0; f.w = x1 - x0; f.h = y1 - y0; } renderPlan(); return; }
+  if (gest.k === 'fcorner') { const f = getSel(); if (!f) return; const [px2, py2] = snapPt(wx, wy); let x0 = f.x, y0 = f.y, x1 = f.x + f.w, y1 = f.y + f.h; if (gest.c[1] === 'l') x0 = px2; else x1 = px2; if (gest.c[0] === 't') y0 = py2; else y1 = py2; if (x1 - x0 > 0.2 && y1 - y0 > 0.2) { f.x = x0; f.y = y0; f.w = x1 - x0; f.h = y1 - y0; } renderPlan(); return; }
   if (gest.k === 'drag' && gest.moved) {
     const sel = getSel(); if (!sel) return; const h = gest.h;
     if (h.type === 'op') { const w = G.wallById(S.m, sel.wall), e = G.wdir(w); const t0 = sel.t; sel.t = (wx - w.a[0]) * e.ux + (wy - w.a[1]) * e.uy; if (!G.fitOp(S.m, sel)) sel.t = t0; sel.t = G.snap(sel.t, 0.05); G.fitOp(S.m, sel); }
-    else if (h.type === 'col') { sel.x = G.snap(wx); sel.y = G.snap(wy); }
+    else if (h.type === 'col') { const p = snapPt(wx, wy); sel.x = p[0]; sel.y = p[1]; }
     else if (h.type === 'plant') { sel.x = G.snap(wx, 0.1); sel.y = G.snap(wy, 0.1); }
     else if (h.type === 'floor') { const dx = wx - gest.w0[0], dy = wy - gest.w0[1]; sel.x = G.snap(gest.orig.x + dx); sel.y = G.snap(gest.orig.y + dy); }
     else if (h.type === 'wall') { const dx = G.snap(wx - gest.w0[0]), dy = G.snap(wy - gest.w0[1]); moveWall(sel, gest, dx, dy); }
@@ -229,10 +247,10 @@ cPlan.addEventListener('pointermove', e => {
     renderPlan(); return;
   }
   if (gest.k === 'wstart' || gest.k === 'wnext') { if (gest.moved || gest.k === 'wnext') { const dr = S.draft; if (!dr) return; dr.b = orthoSnap(dr.a, snapPt(wx, wy)); renderPlan(); } return; }
-  if (gest.k === 'rectw' || gest.k === 'rectf') { const dr = S.draft; if (dr) { dr.b = gest.k === 'rectw' ? snapPt(wx, wy) : [G.snap(wx), G.snap(wy)]; renderPlan(); } return; }
+  if (gest.k === 'rectw' || gest.k === 'rectf') { const dr = S.draft; if (dr) { dr.b = snapPt(wx, wy); renderPlan(); } return; }
   if (S.draft && S.draft.k === 'poly') { S.draft.cur = [G.snap(wx), G.snap(wy)]; renderPlan(); }
 });
-function endPtr(e) {
+function endPtr(e) { S.anchor = null;
   ptrs.delete(e.pointerId); if (hold) { clearTimeout(hold.t); hold = null; }
   if (!gest) return; if (ptrs.size > 0 && gest.k !== 'pinch') return;
   if (gest.k === 'pinch') { if (ptrs.size === 0) gest = null; return; }
@@ -288,7 +306,7 @@ function refitOps() { S.m.ops.forEach(op => { const t = op.t, w = op.w; if (!G.f
 function cleanOps() { const n = S.m.ops.length; S.m.ops = S.m.ops.filter(op => G.fitOp(S.m, op)); if (S.m.ops.length < n) toast('Se quitaron aberturas que ya no caben'); }
 function tapTool(x, y) {
   const m = S.m, tool = S.tool;
-  if (tool === 'col') { const d = D(); if (d.at(x, y) || d.cellAt(x, y) === -1) { toast('Las columnas solo van en exterior'); return; } let nid = null; act(() => { const c = { id: G.uid(), x: G.snap(x), y: G.snap(y), s: S.defs.colSize }; if (m.cols.some(o => Math.hypot(o.x - c.x, o.y - c.y) < 0.2)) return; m.cols.push(c); nid = c.id; }); if (nid) enterFocus({ type: 'col', id: nid }); return; }
+  if (tool === 'col') { const d = D(); if (d.at(x, y) || d.cellAt(x, y) === -1) { toast('Las columnas solo van en exterior'); return; } let nid = null; const sp = snapPt(x, y); act(() => { const c = { id: G.uid(), x: sp[0], y: sp[1], s: S.defs.colSize }; if (m.cols.some(o => Math.hypot(o.x - c.x, o.y - c.y) < 0.2)) return; m.cols.push(c); nid = c.id; }); if (nid) enterFocus({ type: 'col', id: nid }); return; }
   if (tool === 'amb') { const d = D(), id = d.at(x, y); if (!id) { toast('Toca dentro de un ambiente cerrado'); return; } const ex = m.rooms.find(r => d.at(r.seed[0], r.seed[1]) === id); if (ex) { select('room', ex.id); return; } let nid = null; act(() => { const used = m.rooms.map(r => r.name); const nm = G.ROOMNAMES.find(n => !used.includes(n)) || 'Sala'; const r = { id: G.uid(), name: nm, seed: [G.r2(x), G.r2(y)], fv: -1, showFurn: false }; m.rooms.push(r); S.sel = { type: 'room', id: r.id }; nid = r.id; }); if (nid) enterFocus({ type: 'room', id: nid }); return; }
   if (tool === 'arbol') { act(() => { const k = S.defs.plantKind || 'arbol', p = { id: G.uid(), x: G.snap(x, 0.1), y: G.snap(y, 0.1), k, h: k === 'arbol' ? 4 : 0.8 }; m.plants.push(p); }); return; }
   if (tool === 'terreno') {
@@ -380,7 +398,7 @@ function editLen(id) {
 }
 function askNum(title, val, cb) {
   const d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:99;display:flex;align-items:center;justify-content:center';
-  d.innerHTML = `<div style="background:#fff;border-radius:14px;padding:14px;width:min(86vw,300px);font:600 14px Segoe UI,Roboto,sans-serif;color:#0f172a"><div style="margin-bottom:8px">${title}</div><input type="text" inputmode="decimal" value="${val}" style="width:100%;font-size:20px;padding:8px;border:1px solid #cbd5e1;border-radius:8px;box-sizing:border-box"><div style="display:flex;gap:8px;margin-top:10px"><button data-c style="flex:1;padding:10px;border:0;border-radius:8px;background:#e2e8f0;font:inherit">Cancelar</button><button data-o style="flex:1;padding:10px;border:0;border-radius:8px;background:#2563eb;color:#fff;font:inherit">Aceptar</button></div></div>`;
+  d.innerHTML = `<div style="background:#fff;border-radius:14px;padding:14px;width:min(86vw,300px);font:600 14px Segoe UI,Roboto,sans-serif;color:#0f172a"><div style="margin-bottom:8px">${title}</div><input type="text" inputmode="decimal" value="${val}" style="width:100%;font-size:20px;padding:8px;border:1px solid #cbd5e1;border-radius:8px;box-sizing:border-box"><div style="display:flex;gap:8px;margin-top:10px"><button data-c style="flex:1;padding:10px;border:0;border-radius:8px;background:#e2e8f0;font:inherit">Cancelar</button><button data-o style="flex:1;padding:10px;border:0;border-radius:8px;background:#9f2f3b;color:#fff;font:inherit">Aceptar</button></div></div>`;
   document.body.appendChild(d); const i = d.querySelector('input');
   const done = ok => { const v = parseFloat(i.value.replace(',', '.')); d.remove(); if (ok && v > 0) cb(v); };
   d.querySelector('[data-c]').onclick = () => done(false); d.querySelector('[data-o]').onclick = () => done(true); i.addEventListener('keydown', e => { if (e.key === 'Enter') done(true); });
@@ -400,4 +418,17 @@ function mDel() {
   const m = S.m, ids = new Set((S.multi || []).map(q => q.id)); if (!ids.size) return;
   act(() => { m.walls = m.walls.filter(w => !ids.has(w.id)); m.ops = m.ops.filter(o => !ids.has(o.wall) && !ids.has(o.id)); m.cols = m.cols.filter(o => !ids.has(o.id)); m.floors = m.floors.filter(o => !ids.has(o.id)); m.plants = m.plants.filter(o => !ids.has(o.id)); S.multi = []; });
   renderPanel();
+}
+
+function askXY(title, cb) {
+  const d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:99;display:flex;align-items:center;justify-content:center';
+  const inp = l => `<label style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0;font-weight:500">${l}<input type="text" inputmode="decimal" value="0" style="width:110px;font-size:18px;padding:7px;border:1px solid #cbd5e1;border-radius:8px;box-sizing:border-box"></label>`;
+  d.innerHTML = `<div style="background:#fff;border-radius:14px;padding:14px;width:min(88vw,320px);font:600 14px Segoe UI,Roboto,sans-serif;color:#0f172a"><div style="margin-bottom:4px">${title}</div>${inp('Derecha (+) / izquierda (−)')}${inp('Abajo (+) / arriba (−)')}<div style="display:flex;gap:8px;margin-top:10px"><button data-c style="flex:1;padding:10px;border:0;border-radius:8px;background:#e2e8f0;font:inherit">Cancelar</button><button data-o style="flex:1;padding:10px;border:0;border-radius:8px;background:#9f2f3b;color:#fff;font:inherit">Mover</button></div></div>`;
+  document.body.appendChild(d); const is = d.querySelectorAll('input'), n = i => parseFloat(String(is[i].value).replace(',', '.')) || 0;
+  d.querySelector('[data-c]').onclick = () => d.remove(); d.querySelector('[data-o]').onclick = () => { const x = n(0), y = n(1); d.remove(); cb(x, y); };
+  is[0].focus(); is[0].select();
+}
+function mMove() {
+  if (!(S.multi || []).length) return;
+  askXY('Mover selección (m)', (dx, dy) => act(() => { S.multi.forEach(it => { const c = (S.m[MARR[it.type]] || []).find(q => q.id === it.id); if (!c || it.type === 'op') return; if (it.type === 'wall') { c.a = [c.a[0] + dx, c.a[1] + dy]; c.b = [c.b[0] + dx, c.b[1] + dy]; } else { c.x += dx; c.y += dy; } }); }));
 }

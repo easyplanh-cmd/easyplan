@@ -25,7 +25,7 @@ G.empty = function () {
   };
 };
 
-G.example = function () {
+G.darlingOld = function () {
   const m = G.empty();
   m.info.name = 'Casa ejemplo';
   const W = (x1, y1, x2, y2) => { const w = { id: G.uid(), a: [x1, y1], b: [x2, y2] }; m.walls.push(w); return w.id; };
@@ -340,15 +340,19 @@ G.terrainBounds = m => { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; m.terrain
 /* ===== calles, portón y sitio ===== */
 G.SIDES4 = ['S', 'N', 'E', 'W'];
 G.STREET_W = 6.5;
+G.sgap = (m, s) => Math.max(1, (m.sgap && m.sgap[s] != null) ? m.sgap[s] : m.perim.acera);
 G.streetRects = function (m) {
-  const tb = G.terrainBounds(m), aw = m.perim.acera, R = G.STREET_W, sts = m.streets || ['S'], has = s => sts.includes(s), ext = 4, out = { calles: [], aceras: [] };
-  const xl = tb.x0 - (has('W') ? aw + R : ext), xr = tb.x1 + (has('E') ? aw + R : ext), yt = tb.y0 - (has('N') ? aw + R : ext), yb = tb.y1 + (has('S') ? aw + R : ext);
-  const ax0 = tb.x0 - (has('W') ? aw : ext), ax1 = tb.x1 + (has('E') ? aw : ext), ay0 = tb.y0 - (has('N') ? aw : ext), ay1 = tb.y1 + (has('S') ? aw : ext);
-  if (has('S')) { out.calles.push({ side: 'S', x0: xl, x1: xr, y0: tb.y1 + aw, y1: tb.y1 + aw + R }); out.aceras.push({ side: 'S', x0: ax0, x1: ax1, y0: tb.y1, y1: tb.y1 + aw }); }
-  if (has('N')) { out.calles.push({ side: 'N', x0: xl, x1: xr, y0: tb.y0 - aw - R, y1: tb.y0 - aw }); out.aceras.push({ side: 'N', x0: ax0, x1: ax1, y0: tb.y0 - aw, y1: tb.y0 }); }
-  if (has('E')) { out.calles.push({ side: 'E', x0: tb.x1 + aw, x1: tb.x1 + aw + R, y0: yt, y1: yb }); out.aceras.push({ side: 'E', x0: tb.x1, x1: tb.x1 + aw, y0: ay0, y1: ay1 }); }
-  if (has('W')) { out.calles.push({ side: 'W', x0: tb.x0 - aw - R, x1: tb.x0 - aw, y0: yt, y1: yb }); out.aceras.push({ side: 'W', x0: tb.x0 - aw, x1: tb.x0, y0: ay0, y1: ay1 }); }
+  const tb = G.terrainBounds(m), R = G.STREET_W, sts = m.streets || ['S'], has = s => sts.includes(s), gp = s => G.sgap(m, s), ext = 4, out = { calles: [], aceras: [] };
+  const xl = tb.x0 - (has('W') ? gp('W') + R : ext), xr = tb.x1 + (has('E') ? gp('E') + R : ext), yt = tb.y0 - (has('N') ? gp('N') + R : ext), yb = tb.y1 + (has('S') ? gp('S') + R : ext);
+  const ax0 = tb.x0 - (has('W') ? gp('W') : ext), ax1 = tb.x1 + (has('E') ? gp('E') : ext), ay0 = tb.y0 - (has('N') ? gp('N') : ext), ay1 = tb.y1 + (has('S') ? gp('S') : ext);
+  if (has('S')) { out.calles.push({ side: 'S', x0: xl, x1: xr, y0: tb.y1 + gp('S'), y1: tb.y1 + gp('S') + R }); out.aceras.push({ side: 'S', x0: ax0, x1: ax1, y0: tb.y1, y1: tb.y1 + gp('S') }); }
+  if (has('N')) { out.calles.push({ side: 'N', x0: xl, x1: xr, y0: tb.y0 - gp('N') - R, y1: tb.y0 - gp('N') }); out.aceras.push({ side: 'N', x0: ax0, x1: ax1, y0: tb.y0 - gp('N'), y1: tb.y0 }); }
+  if (has('E')) { out.calles.push({ side: 'E', x0: tb.x1 + gp('E'), x1: tb.x1 + gp('E') + R, y0: yt, y1: yb }); out.aceras.push({ side: 'E', x0: tb.x1, x1: tb.x1 + gp('E'), y0: ay0, y1: ay1 }); }
+  if (has('W')) { out.calles.push({ side: 'W', x0: tb.x0 - gp('W') - R, x1: tb.x0 - gp('W'), y0: yt, y1: yb }); out.aceras.push({ side: 'W', x0: tb.x0 - gp('W'), x1: tb.x0, y0: ay0, y1: ay1 }); }
   return out;
+};
+G.starter = function () {
+  const m = G.empty(); m.info.name = 'Mi proyecto'; m.terrain.pts = [[0, 0], [19.98, 0], [19.98, 25.01], [0, 25.01]]; m.streets = ['S', 'E']; m.sgap = { S: 2, E: 2 }; m.perim.gateSide = 'S'; m.perim.gate = { x: 8.49, w: 3.0 }; return m;
 };
 G.sideP = function (m, side) {
   const tb = G.terrainBounds(m);
@@ -485,3 +489,50 @@ G.layoutFurn = function (m, d, room, variant) {
 G.furnitureAll = function (m, d) { const out = []; m.rooms.forEach(r => { if (r.fv >= 0 && r.fv != null && r.showFurn) G.layoutFurn(m, d, r, r.fv).forEach(f => out.push(f)); }); return out; };
 
 if (typeof module !== 'undefined') module.exports = G;
+
+/* ---------- Casa Darling (plano del cliente) ---------- */
+G.darling = function () {
+  const m = G.starter(); m.info.name = 'Casa Darling'; m.wallH = 2.7;
+  const W = (x1, y1, x2, y2, t) => { const w = { id: G.uid(), a: [x1, y1], b: [x2, y2] }; if (t) w.t = t; m.walls.push(w); return w.id; };
+  const O = (wall, t, type, w, extra) => m.ops.push(Object.assign({ id: G.uid(), wall, t, type, w, h: type === 'win' ? 1.2 : 2.1, head: 2.1, mat: type === 'win' ? 'aluminio' : 'madera', swingIn: true, hinge: 'L', div: 0, arch: false }, extra || {}));
+  const xW = 8.45, x1 = 12.60, x2 = 14.75, xK = 13.32, xS = 15.05, xL = 16.25, xE = 19.90, yT = 3.45, y1 = 5.75, y2 = 8.90, y3 = 12.05, y4 = 17.32, y5 = 22.35;
+  const N = W(xW, yT, xE, yT), E = W(xE, yT, xE, y5), Wl = W(xW, yT, xW, y5), S1 = W(xW, y5, xK, y5), S2 = W(xS, y5, xE, y5);
+  W(xK, y4, xK, y5); W(xS, y4, xS, y5);
+  const hall = W(xK, 18.62, xS, 18.62);
+  const I = (...a) => W(...a, 0.12);
+  I(xW, y1, x2, y1); I(xW, y2, x1, y2);
+  I(x1, 7.75, x1, 10.30); const ssT = I(x1, 7.75, x2, 7.75); I(x1, 10.30, x2, 10.30);
+  const be = I(x2, y1, x2, y4);
+  I(xW, y3, x2, y3); const ss2 = I(x1, y3, x1, 14.60); I(x1, 14.60, x2, 14.60);
+  I(xW, y4, x2, y4);
+  const ck = 0; const sw2 = I(xL, 8.78, xE, 8.78); I(xL, 10.93, xE, 10.93); I(xL, 14.08, xE, 14.08);
+  const lw = I(xL, 8.78, xL, 14.08);
+  const sa = I(xS, y4, xE, y4);
+  // puertas y ventanas
+  O(N, 7.10, 'door', 1.40); O(N, 3.05, 'win', 1.5);
+  [[6.0, 1.8], [12.2, 1.2], [15.7, 1.2], [20.0, 1.8]].forEach(([y, w]) => O(E, y - yT, 'win', w));
+  O(E, 9.9 - yT, 'win', 0.6, { h: 0.6 });
+  O(Wl, 7.3 - yT, 'win', 1.2); O(Wl, 10.5 - yT, 'win', 1.2); O(Wl, 14.1 - yT, 'door', 1.8, { mat: 'aluminio' }); O(Wl, 18.2 - yT, 'door', 0.9);
+  O(S1, 10.9 - xW, 'win', 1.8); O(S2, 17.5 - xS, 'win', 2.0);
+  O(hall, 0.865, 'door', 1.40);
+  O(ssT, 1.0, 'door', 0.8); O(be, 6.8 - y1, 'door', 0.9); O(be, 11.2 - y1, 'door', 0.9, { hinge: 'R' }); O(be, 15.3 - y1, 'door', 0.9);
+  O(ss2, 14.0 - y3, 'door', 0.8); O(lw, 9.85 - 8.78, 'door', 0.8); O(lw, 12.4 - 8.78, 'door', 0.9);
+  O(sa, 17.6 - xS, 'door', 1.6);
+  // paredes de cocina/sala hacia vestíbulo: puertas
+  const wk = m.walls.find(w => w.a[0] === xK && w.a[1] === y4 && w.b[1] === y5), ws = m.walls.find(w => w.a[0] === xS && w.a[1] === y4 && w.b[1] === y5);
+  if (wk) O(wk.id, 0.95, 'door', 0.9); if (ws) O(ws.id, 0.95, 'door', 0.9);
+  const F = (x0, y0, x1_, y1_, mat, roofed) => m.floors.push({ id: G.uid(), x: x0, y: y0, w: +(x1_ - x0).toFixed(2), h: +(y1_ - y0).toFixed(2), mat: mat || 'ceramica', roofed: !!roofed });
+  F(xW, yT, x2, y1); F(x2, yT, xE, 8.78); F(x2, 8.78, xL, y4);
+  F(xW, y1, x2, 7.75); F(xW, 7.75, x1, y2); F(xW, y2, x1, y3); F(x1, 10.30, x2, y3);
+  F(x1, 7.75, x2, 10.30); F(x1, y3, x2, 14.60); F(xW, y3, x1, y4); F(x1, 14.60, x2, y4);
+  F(xL, 8.78, xE, 10.93); F(xL, 10.93, xE, 14.08); F(xL, 14.08, xE, y4);
+  F(xW, y4, xK, y5); F(xS, y4, xE, y5); F(xK, y4, xS, 18.62);
+  F(xK, 18.62, xS, y5, 'concreto', true);
+  F(11.15, 1.45, 17.45, yT, 'concreto', true); F(12.2, y5, 16.15, 23.4, 'concreto', true);
+  F(6.45, 12.1, xW, 16.1, 'concreto', true); F(6.45, 17.0, xW, 21.0, 'concreto', true);
+  [[11.2, 1.55], [17.4, 1.55], [12.3, 23.3], [16.05, 23.3]].forEach(([x, y]) => m.cols.push({ id: G.uid(), x, y, s: 0.25 }));
+  [['Isla', 11.5, 4.6], ['Cuarto 3', 10.5, 7.0], ['Cuarto 2', 10.5, 10.5], ['SS', 13.7, 9.0], ['Cuarto principal', 10.5, 15.0], ['SS principal', 13.7, 13.3], ['Cocina / Comedor', 10.9, 20.0], ['Sala', 17.5, 20.0], ['Antesala', 18.0, 15.6], ['Cuarto de visitas', 18.0, 12.5], ['Lavandería', 18.0, 9.8], ['Sala 2', 17.2, 6.0]].forEach(([name, x, y]) => m.rooms.push({ id: G.uid(), name, seed: [x, y], fv: 0 }));
+  m.plants.push({ id: G.uid(), x: 2.5, y: 21.5, k: 'arbol', h: 4.2 }, { id: G.uid(), x: 4.5, y: 4.5, k: 'arbol', h: 3.6 }, { id: G.uid(), x: 3.0, y: 12.5, k: 'arbusto', h: 0.8 });
+  return m;
+};
+G.example = G.darling;

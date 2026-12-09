@@ -13,7 +13,7 @@
   buildTools();
   const go = () => { setView(hash.get('v') || 'plan'); renderPanel(); fitPlan(); renderPlan(); if (hash.get('foc')) { const [ty, ix] = hash.get('foc').split(':'), mp = { wall: S.m.walls, op: S.m.ops, floor: S.m.floors, col: S.m.cols, room: S.m.rooms }; if (mp[ty] && mp[ty][+ix]) setTimeout(() => enterFocus({ type: ty, id: mp[ty][+ix].id }), 500); } };
   requestAnimationFrame(() => requestAnimationFrame(go));
-  if (!hasTest) setTimeout(showHome, 100);
+  if (!hasTest) { if (!idxGet().length) { S.m = G.starter(); S.pid = newId(); save(); $('#projName').value = S.m.info.name; setTimeout(() => setTool('muro'), 50); } else setTimeout(showHome, 100); }
   if (hash.get('ex')) S.m = G.example();
   let rt = 0; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (S.view === 'plan') { fitPlan(); } renderAll(); if (S.view === '3d') render3D(false); }, 120); });
   window.addEventListener('beforeunload', save); document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
